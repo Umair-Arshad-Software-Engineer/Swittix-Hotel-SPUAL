@@ -5,6 +5,7 @@ module.exports = new Sequelize(env.db.name, env.db.user, env.db.password, {
   host: env.db.host,
   port: env.db.port,
   dialect: 'mysql',
+  dialectOptions: env.db.options,
   logging: false,
   timezone: '+00:00', // timestamps are stored in UTC
   define: { underscored: true, charset: 'utf8mb4' },

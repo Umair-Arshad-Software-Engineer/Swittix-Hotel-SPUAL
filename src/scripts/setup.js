@@ -9,7 +9,7 @@ const v = require('../validators');
 const POSITIONS = ['Receptionist', 'Bartender', 'Cleaner', 'Waiter', 'Chef', 'Kitchen helper', 'Cashier', 'Security guard'];
 
 async function setup() {
-  const connection = await mysql.createConnection({ host: env.db.host, port: env.db.port, user: env.db.user, password: env.db.password });
+  const connection = await mysql.createConnection({ host: env.db.host, port: env.db.port, user: env.db.user, password: env.db.password, ...env.db.options });
   await connection.query(`CREATE DATABASE IF NOT EXISTS ${connection.escapeId(env.db.name)} CHARACTER SET utf8mb4`);
   await connection.end();
   await sequelize.sync();
