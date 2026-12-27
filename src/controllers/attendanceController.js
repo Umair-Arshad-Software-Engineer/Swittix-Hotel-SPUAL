@@ -1,0 +1,144 @@
+const { Op } = require('sequelize');
+const { Attendance, Shift, User, Position } = require('../models');
+const { rolesBelow } = require('../config/roles');
+const { lateGraceMinutes } = require('../config/env');
+const { findManaged } = require('../utils/people');
+const { today, addDays, toUtc, shiftWindow, minutesBetween, showDate, showTime } = require('../utils/time');
+const HttpError = require('../utils/httpError');
+const notify = require('../utils/notify');
+
+// An entry still open after this long means the person forgot to clock out
+const FORGOTTEN_MINUTES = 16 * 60;
+
+const lateBy = (shift, clockIn) => {
+  if (!shift) return 0;
+  const { start, end } = shiftWindow(shift);
+  if (clockIn >= end) return 0; // the planned shift is over, so this is extra work, not a late arrival
+  const late = minutesBetween(start, clockIn);
+  return late > lateGraceMinutes ? late : 0;
+};
+
+const findOpen = (userId) => Attendance.findOne({ where: { userId, clockOut: null, needsReview: false }, order: [['clockIn', 'DESC']] });
+
+exports.clockIn = async (req, res) => {
+  const now = new Date();
+  const userId = req.user.id;
+  const open = await findOpen(userId);
+  if (open) {
+    if (minutesBetween(open.clockIn, now) < FORGOTTEN_MINUTES) throw new HttpError(409, 'You are already clocked in.');
+    await open.update({ needsReview: true, note: 'Forgot to clock out' });
+  }
+
+  // Someone late for last night's 23:00 shift may arrive after midnight, so check that shift too
+  const [yesterdayShift, todayShift] = await Promise.all(
+    [addDays(today(), -1), today()].map((date) => Shift.findOne({ where: { userId, date } })),
+  );
+  let shift = todayShift;
+  if (yesterdayShift) {
+    const { start, end } = shiftWindow(yesterdayShift);
+    const alreadyWorked = await Attendance.findOne({ where: { userId, date: yesterdayShift.date } });
+    if (!alreadyWorked && now >= start && now < end) shift = yesterdayShift;
+  }
+  const date = shift ? shift.date : today();
+
+  if (await Attendance.findOne({ where: { userId, date } })) {
+    throw new HttpError(409, 'You already have a time entry for this shift. Ask your manager to correct it.');
+  }
+  const attendance = await Attendance.create({ userId, date, clockIn: now, lateMinutes: lateBy(shift, now) });
+  res.status(201).json({ attendance });
+};
+
+exports.clockOut = async (req, res) => {
+  const now = new Date();
+  const open = await findOpen(req.user.id);
+  if (!open) throw new HttpError(409, 'You are not clocked in.');
+  if (minutesBetween(open.clockIn, now) >= FORGOTTEN_MINUTES) {
+    await open.update({ needsReview: true, note: 'Forgot to clock out' });
+    throw new HttpError(409, 'This entry has been open too long. Ask your manager to enter the right time.');
+  }
+  await open.update({ clockOut: now, workedMinutes: minutesBetween(open.clockIn, now) });
+  res.json({ attendance: open });
+};
+
+exports.list = async (req, res) => {
+  const { from, to, userId } = req.filters;
+  if (userId && userId !== req.user.id) await findManaged(req.user, userId);
+  const attendance = await Attendance.findAll({
+    where: { userId: userId || req.user.id, date: { [Op.between]: [from, to] } }, order: [['date', 'DESC']],
+  });
+  res.json({ attendance });
+};
+
+/** Hours worked, late days and missed shifts for each person you manage */
+exports.teamSummary = async (req, res) => {
+  const { from, to } = req.filters;
+  const users = await User.findAll({
+    where: { role: rolesBelow(req.user.role) },
+    attributes: ['id', 'name', 'role', 'isActive'],
+    include: [{ model: Position, as: 'position', attributes: ['id', 'name'] }],
+    order: [['name', 'ASC']],
+  });
+  const where = { userId: users.map((u) => u.id), date: { [Op.between]: [from, to] } };
+  const [entries, shifts] = await Promise.all([Attendance.findAll({ where }), Shift.findAll({ where })]);
+
+  const summary = users.map((user) => {
+    const mine = entries.filter((e) => e.userId === user.id);
+    const planned = shifts.filter((s) => s.userId === user.id);
+    const worked = new Set(mine.map((e) => e.date));
+    return {
+      user,
+      workedMinutes: mine.reduce((sum, e) => sum + e.workedMinutes, 0),
+      plannedMinutes: planned.reduce((sum, s) => { const w = shiftWindow(s); return sum + minutesBetween(w.start, w.end); }, 0),
+      daysWorked: mine.length,
+      lateDays: mine.filter((e) => e.lateMinutes > 0).length,
+      missedShifts: planned.filter((s) => !worked.has(s.date) && shiftWindow(s).end < new Date()).length,
+      needsReview: mine.filter((e) => e.needsReview).length,
+    };
+  }).filter((row) => row.user.isActive || row.daysWorked);
+  res.json({ summary });
+};
+
+/** Turns the typed times into real moments, minding shifts that run past midnight */
+async function workOut(userId, date, { clockIn, clockOut }) {
+  if (clockIn === clockOut) throw new HttpError(400, 'The clock-in and clock-out times are the same.');
+  const shift = await Shift.findOne({ where: { userId, date } });
+  let start = toUtc(date, clockIn);
+  // For a shift that runs past midnight, an arrival after midnight belongs to the next day
+  if (shift && shift.endTime <= shift.startTime && clockIn < shift.endTime) start = toUtc(addDays(date, 1), clockIn);
+  if (start > new Date()) throw new HttpError(400, 'The clock-in time is in the future.');
+
+  let end = null;
+  if (clockOut) {
+    end = toUtc(date, clockOut);
+    while (end <= start) end = new Date(end.getTime() + 864e5);
+    if (end > new Date()) throw new HttpError(400, 'The clock-out time is in the future.');
+  }
+  return { clockIn: start, clockOut: end, workedMinutes: end ? minutesBetween(start, end) : 0, lateMinutes: lateBy(shift, start) };
+}
+
+const describe = (date, { clockIn, clockOut }) => `${showDate(date)}, ${showTime(clockIn)}${clockOut ? ` to ${showTime(clockOut)}` : ''}`;
+
+/** A leader adds a day for someone who never clocked in */
+exports.create = async (req, res) => {
+  const { userId, date, note } = req.data;
+  await findManaged(req.user, userId);
+  const attendance = await Attendance.create({
+    userId, date, ...(await workOut(userId, date, req.data)), note: note || `Added by ${req.user.name}`,
+  });
+  await notify([userId], { type: 'attendance', title: 'Hours were added for you', body: describe(date, req.data) });
+  res.status(201).json({ attendance });
+};
+
+/** A leader corrects someone's times */
+exports.update = async (req, res) => {
+  const entry = await Attendance.findByPk(req.params.id);
+  if (!entry) throw new HttpError(404, 'This time entry was not found.');
+  await findManaged(req.user, entry.userId);
+  if (!req.data.clockOut && (entry.clockOut || entry.needsReview)) throw new HttpError(400, 'Enter the clock-out time.');
+
+  await entry.update({
+    ...(await workOut(entry.userId, entry.date, req.data)), needsReview: false, note: req.data.note || `Corrected by ${req.user.name}`,
+  });
+  await notify([entry.userId], { type: 'attendance', title: 'Your hours were corrected', body: describe(entry.date, req.data) });
+  res.json({ attendance: entry });
+};

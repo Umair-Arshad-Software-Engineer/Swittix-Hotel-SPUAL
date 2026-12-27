@@ -1,0 +1,36 @@
+// Creates the database, the tables, the usual job roles and the one super admin.
+// Safe to run again: it never deletes or replaces anything.
+const mysql = require('mysql2/promise');
+const bcrypt = require('bcryptjs');
+const env = require('../config/env');
+const { sequelize, User, Position } = require('../models');
+const v = require('../validators');
+
+const POSITIONS = ['Receptionist', 'Bartender', 'Cleaner', 'Waiter', 'Chef', 'Kitchen helper', 'Cashier', 'Security guard'];
+
+async function setup() {
+  const connection = await mysql.createConnection({ host: env.db.host, port: env.db.port, user: env.db.user, password: env.db.password });
+  await connection.query(`CREATE DATABASE IF NOT EXISTS ${connection.escapeId(env.db.name)} CHARACTER SET utf8mb4`);
+  await connection.end();
+  await sequelize.sync();
+
+  if (!(await Position.count())) await Position.bulkCreate(POSITIONS.map((name) => ({ name })));
+
+  if (await User.findOne({ where: { role: 'super_admin' } })) return console.log('Tables are ready. The super admin already exists.');
+  const { SUPER_ADMIN_NAME, SUPER_ADMIN_PHONE, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD } = process.env;
+  const result = v.createUser.safeParse({
+    name: SUPER_ADMIN_NAME, phone: SUPER_ADMIN_PHONE, email: SUPER_ADMIN_EMAIL, password: SUPER_ADMIN_PASSWORD, role: 'manager',
+  });
+  if (!result.success) {
+    const { path, message } = result.error.issues[0];
+    throw new Error(`SUPER_ADMIN_${String(path[0]).toUpperCase()} in backend/.env: ${message}`);
+  }
+  const { name, phone, email, password } = result.data;
+  await User.create({ name, phone, email, role: 'super_admin', passwordHash: await bcrypt.hash(password, 10), mustChangePassword: false });
+  return console.log(`Tables are ready. Super admin created: sign in with ${phone}.`);
+}
+
+module.exports = setup;
+if (require.main === module) {
+  setup().catch((err) => { console.error(`Setup failed. ${err.message}`); process.exitCode = 1; }).finally(() => sequelize.close());
+}

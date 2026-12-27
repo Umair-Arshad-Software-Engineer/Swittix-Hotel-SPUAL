@@ -1,0 +1,68 @@
+const { z } = require('zod');
+
+const isRealDate = (s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD').refine(isRealDate, 'not a real date');
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'use HH:mm');
+const id = z.coerce.number().int().positive();
+const ids = z.array(id).min(1, 'choose at least one person').max(200).transform((a) => [...new Set(a)]);
+const optionalText = (max) => z.string().trim().max(max).nullish().transform((v) => v || null);
+const phone = z.string().transform((v) => v.replace(/[\s()-]/g, '')).pipe(z.string().regex(/^\+?\d{7,15}$/, 'enter a valid phone number'));
+const email = z.string().trim().toLowerCase().nullish().transform((v) => v || null).pipe(z.email('enter a valid email').max(150).nullable());
+// bcrypt only reads the first 72 bytes
+const password = z.string().min(8, 'use at least 8 characters').refine((v) => Buffer.byteLength(v) <= 72, 'use at most 72 characters');
+const days = z.coerce.number().int().min(0).max(365);
+
+const person = z.object({
+  name: z.string().trim().min(2, 'enter the full name').max(100),
+  phone,
+  email: email.optional(),
+  role: z.enum(['manager', 'sub_manager', 'worker'], 'choose manager, sub_manager or worker'),
+  positionId: id.nullish(),
+  joinDate: date.nullish(),
+  weeklyOff: z.coerce.number().int().min(0).max(6).nullish(),
+  annualLeaveDays: days.optional(),
+  casualLeaveDays: days.optional(),
+  sickLeaveDays: days.optional(),
+  shortLeavesPerMonth: z.coerce.number().int().min(0).max(31).optional(),
+});
+
+const maxDays = 366;
+const range = (shape = {}) => z.object({ from: date, to: date, ...shape })
+  .refine((v) => v.from <= v.to, 'The end date is before the start date.')
+  .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 864e5 <= maxDays, 'Choose a range of one year or less.');
+
+const taskBody = z.object({
+  title: z.string().trim().min(2, 'enter a title').max(150),
+  description: optionalText(2000),
+  priority: z.enum(['low', 'normal', 'high']).default('normal'),
+  dueAt: z.iso.datetime({ offset: true }).nullish(),
+  userIds: ids,
+});
+
+module.exports = {
+  login: z.object({ login: z.string().trim().min(1, 'enter your phone or email'), password: z.string().min(1, 'enter your password').max(200) }),
+  changePassword: z.object({ currentPassword: z.string().min(1).max(200), newPassword: password }),
+  createUser: person.extend({ password }),
+  updateUser: person.partial().extend({ isActive: z.boolean().optional() }),
+  resetPassword: z.object({ password }),
+  position: z.object({ name: z.string().trim().min(2, 'enter a name').max(60) }),
+  range: range({ userId: id.optional() }),
+  createShifts: z.object({
+    userIds: ids, dates: z.array(date).min(1, 'choose at least one date').max(62).transform((a) => [...new Set(a)]),
+    startTime: time, endTime: time, area: optionalText(80), note: optionalText(255),
+  }).refine((v) => v.startTime !== v.endTime, 'The start and end times are the same.'),
+  updateShift: z.object({ date: date.optional(), startTime: time.optional(), endTime: time.optional(), area: optionalText(80).optional(), note: optionalText(255).optional() }),
+  createAttendance: z.object({ userId: id, date, clockIn: time, clockOut: time, note: optionalText(255) }),
+  updateAttendance: z.object({ clockIn: time, clockOut: time.nullish(), note: optionalText(255) }),
+  createLeave: z.object({
+    type: z.enum(['annual', 'casual', 'sick', 'unpaid', 'short']),
+    startDate: date, endDate: date.optional(), startTime: time.optional(), endTime: time.optional(),
+    reason: z.string().trim().min(3, 'say why you need the leave').max(500),
+  }),
+  reviewLeave: z.object({ status: z.enum(['approved', 'rejected']), note: optionalText(255) }),
+  leaveList: z.object({ scope: z.enum(['mine', 'team']).default('mine'), status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional(), userId: id.optional() }),
+  leaveBalance: z.object({ userId: id.optional() }),
+  task: taskBody,
+  taskList: z.object({ scope: z.enum(['mine', 'team']).default('mine') }),
+  taskStatus: z.object({ status: z.enum(['todo', 'in_progress', 'done']) }),
+};
