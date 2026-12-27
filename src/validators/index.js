@@ -25,7 +25,7 @@ const person = z.object({
   role: z.enum(['manager', 'sub_manager', 'worker'], 'choose manager, sub_manager or worker'),
   positionId: id.nullish(),
   joinDate: date.nullish(),
-  weeklyOff: z.coerce.number().int().min(0).max(6).nullish(),
+  weeklyOffs: z.array(z.number().int().min(0).max(6)).transform((d) => [...new Set(d)]).refine((d) => d.length < 7, 'leave at least one working day').optional(),
   annualLeaveDays: days.optional(),
   casualLeaveDays: days.optional(),
   sickLeaveDays: days.optional(),

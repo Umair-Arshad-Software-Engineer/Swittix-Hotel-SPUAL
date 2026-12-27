@@ -24,7 +24,7 @@ CREATE TABLE `users` (
   `role` enum('super_admin','manager','sub_manager','worker') NOT NULL DEFAULT 'worker',
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
   `join_date` date DEFAULT NULL,
-  `weekly_off` tinyint DEFAULT NULL COMMENT '0 = Sunday ... 6 = Saturday',
+  `weekly_offs` varchar(20) NOT NULL DEFAULT '' COMMENT 'Days off: 0 = Sunday ... 6 = Saturday',
   `annual_leave_days` int NOT NULL DEFAULT '14',
   `casual_leave_days` int NOT NULL DEFAULT '10',
   `sick_leave_days` int NOT NULL DEFAULT '8',

@@ -12,7 +12,15 @@ module.exports = (sequelize) => sequelize.define('User', {
   role: { type: DataTypes.ENUM(...ROLES), allowNull: false, defaultValue: 'worker' },
   isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   joinDate: { type: DataTypes.DATEONLY },
-  weeklyOff: { type: DataTypes.TINYINT, comment: '0 = Sunday ... 6 = Saturday' },
+  // Saved as text such as "5,6" and used as a list such as [5, 6]
+  weeklyOffs: {
+    type: DataTypes.STRING(20),
+    allowNull: false,
+    defaultValue: '',
+    comment: 'Days off: 0 = Sunday ... 6 = Saturday',
+    get() { return (this.getDataValue('weeklyOffs') || '').split(',').filter(Boolean).map(Number); },
+    set(days) { this.setDataValue('weeklyOffs', [...new Set(days || [])].sort().join(',')); },
+  },
   annualLeaveDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 14 },
   casualLeaveDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 10 },
   sickLeaveDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 8 },

@@ -111,7 +111,7 @@ test('one task for several people, each with their own progress', async () => {
 
 test('annual leave: weekly day off is free, balance holds, approval removes shifts', async () => {
   const start = D('03-01');
-  await call('PATCH', `/users/${ids.w1}`, tokens.m1, { weeklyOff: weekday(start), annualLeaveDays: 7 });
+  await call('PATCH', `/users/${ids.w1}`, tokens.m1, { weeklyOffs: [weekday(start)], annualLeaveDays: 7 });
   assert.equal((await call('POST', '/shifts', tokens.sub, { userIds: [ids.w1], dates: [D('03-02'), D('03-20')], startTime: '18:00', endTime: '02:00' })).status, 201);
   const r = await call('POST', '/leaves', tokens.w1, { type: 'annual', startDate: start, endDate: D('03-07'), reason: 'Travel home' });
   assert.equal(r.status, 201); assert.equal(r.leave.days, 6);
@@ -184,6 +184,20 @@ test('clocking in and out, late minutes, and a correction past midnight', async 
   const s = await call('GET', `/attendance/team-summary?from=${addDays(today(), -5)}&to=${addDays(today(), -2)}`, tokens.m1);
   const row = s.summary.find((x) => x.user.id === ids.w1);
   assert.equal(row.workedMinutes, 960); assert.equal(row.plannedMinutes, 480); assert.equal(row.lateDays, 1);
+});
+
+test('someone can have several weekly days off', async () => {
+  const start = D('10-04');
+  const offs = [weekday(start), weekday(addDays(start, 3))];
+  const saved = await call('PATCH', `/users/${ids.w2}`, tokens.m1, { weeklyOffs: [...offs, offs[0]] });
+  assert.deepEqual([...saved.user.weeklyOffs].sort(), [...offs].sort());
+  assert.deepEqual((await call('PATCH', `/users/${ids.w2}`, tokens.m1, { name: 'Worker Two' })).user.weeklyOffs.length, 2, 'other edits keep them');
+  assert.equal((await call('PATCH', `/users/${ids.w2}`, tokens.m1, { weeklyOffs: [0, 1, 2, 3, 4, 5, 6] })).status, 400);
+  const week = await call('POST', '/leaves', tokens.w2, { type: 'annual', startDate: start, endDate: addDays(start, 6), reason: 'A full week' });
+  assert.equal(week.leave.days, 5);
+  await call('PATCH', `/leaves/${week.leave.id}/cancel`, tokens.w2);
+  for (const d of [start, addDays(start, 3)]) assert.equal((await call('POST', '/leaves', tokens.w2, { type: 'casual', startDate: d, reason: 'Day off already' })).status, 400);
+  assert.deepEqual((await call('PATCH', `/users/${ids.w2}`, tokens.m1, { weeklyOffs: [] })).user.weeklyOffs, []);
 });
 
 test('asking to change a shift', async () => {

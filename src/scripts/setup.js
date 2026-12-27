@@ -8,11 +8,21 @@ const v = require('../validators');
 
 const POSITIONS = ['Receptionist', 'Bartender', 'Cleaner', 'Waiter', 'Chef', 'Kitchen helper', 'Cashier', 'Security guard'];
 
+/** Databases made before people could have several days off have one weekly_off column. Copies it across once. */
+async function upgradeWeeklyOffs() {
+  const queries = sequelize.getQueryInterface();
+  const columns = await queries.describeTable('users');
+  if (columns.weekly_offs) return;
+  await queries.addColumn('users', 'weekly_offs', User.getAttributes().weeklyOffs);
+  if (columns.weekly_off) await sequelize.query('UPDATE users SET weekly_offs = weekly_off WHERE weekly_off IS NOT NULL');
+}
+
 async function setup() {
   const connection = await mysql.createConnection({ host: env.db.host, port: env.db.port, user: env.db.user, password: env.db.password, ...env.db.options });
   await connection.query(`CREATE DATABASE IF NOT EXISTS ${connection.escapeId(env.db.name)} CHARACTER SET utf8mb4`);
   await connection.end();
   await sequelize.sync();
+  await upgradeWeeklyOffs();
 
   if (!(await Position.count())) await Position.bulkCreate(POSITIONS.map((name) => ({ name })));
 

@@ -51,7 +51,7 @@ exports.create = async (req, res) => {
   if (type === 'short') {
     const { startTime, endTime } = req.data;
     if (!startTime || !endTime) throw new HttpError(400, 'Choose the time you will leave and return.');
-    if (weekday(request.startDate) === req.user.weeklyOff) throw new HttpError(400, 'That is already your weekly day off.');
+    if (req.user.weeklyOffs.includes(weekday(request.startDate))) throw new HttpError(400, 'That is already your weekly day off.');
     const minutes = minutesOf(endTime) - minutesOf(startTime);
     if (minutes <= 0) throw new HttpError(400, 'The return time must be after the leaving time.');
     if (minutes > shortLeaveMaxMinutes) throw new HttpError(400, `Short leave can be at most ${shortLeaveMaxMinutes / 60} hours. Apply for a full day instead.`);
@@ -60,7 +60,7 @@ exports.create = async (req, res) => {
     request.endDate = req.data.endDate || request.startDate;
     if (request.endDate < request.startDate) throw new HttpError(400, 'The end date is before the start date.');
     if (request.endDate.slice(0, 4) !== request.startDate.slice(0, 4)) throw new HttpError(400, 'Leave across two years needs two requests, one for each year.');
-    request.days = eachDate(request.startDate, request.endDate).filter((d) => weekday(d) !== req.user.weeklyOff).length;
+    request.days = eachDate(request.startDate, request.endDate).filter((d) => !req.user.weeklyOffs.includes(weekday(d))).length;
     if (!request.days) throw new HttpError(400, 'That is already your weekly day off.');
   }
 

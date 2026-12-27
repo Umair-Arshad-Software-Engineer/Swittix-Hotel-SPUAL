@@ -9,14 +9,14 @@ const { today, addDays, weekday, shiftWindow, minutesBetween } = require('../uti
 const DEMO_PASSWORD = 'Demo12345';
 
 const PEOPLE = [
-  ['Hina Qureshi', '03000000001', 'manager', null, 0],
-  ['Bilal Ahmed', '03000000002', 'manager', null, 1],
-  ['Sana Malik', '03000000003', 'sub_manager', null, 2],
-  ['Usman Tariq', '03000000004', 'worker', 'Bartender', 1],
-  ['Ayesha Noor', '03000000005', 'worker', 'Receptionist', 3],
-  ['Imran Shah', '03000000006', 'worker', 'Cleaner', 4],
-  ['Zara Khan', '03000000007', 'worker', 'Waiter', 2],
-  ['Omar Farooq', '03000000008', 'worker', 'Chef', 1],
+  ['Hina Qureshi', '03000000001', 'manager', null, [0]],
+  ['Bilal Ahmed', '03000000002', 'manager', null, [1]],
+  ['Sana Malik', '03000000003', 'sub_manager', null, [2]],
+  ['Usman Tariq', '03000000004', 'worker', 'Bartender', [1]],
+  ['Ayesha Noor', '03000000005', 'worker', 'Receptionist', [3, 0]],
+  ['Imran Shah', '03000000006', 'worker', 'Cleaner', [4]],
+  ['Zara Khan', '03000000007', 'worker', 'Waiter', [2]],
+  ['Omar Farooq', '03000000008', 'worker', 'Chef', [1]],
 ];
 const TIMES = {
   Bartender: ['17:00', '01:00', 'Bar'], Receptionist: ['10:00', '18:00', 'Front desk'], Cleaner: ['08:00', '16:00', 'Dining hall'],
@@ -35,16 +35,16 @@ async function demo() {
   const now = new Date();
   const people = {};
 
-  for (const [name, phone, role, job, weeklyOff] of PEOPLE) {
+  for (const [name, phone, role, job, weeklyOffs] of PEOPLE) {
     const user = await User.create({
-      name, phone, role, weeklyOff, positionId: positions[job] || null, passwordHash, mustChangePassword: false,
+      name, phone, role, weeklyOffs, positionId: positions[job] || null, passwordHash, mustChangePassword: false,
       joinDate: addDays(day, -400), addedById: role === 'manager' ? owner.id : people['Hina Qureshi'].id,
     });
     people[name] = user;
     const [startTime, endTime, area] = TIMES[job] || TIMES.default;
     for (let i = -14; i <= 7; i += 1) {
       const date = addDays(day, i);
-      if (i !== 0 && weekday(date) === weeklyOff) continue;
+      if (i !== 0 && weeklyOffs.includes(weekday(date))) continue;
       if (name === 'Zara Khan' && i >= 0 && i <= 2) continue; // on leave
       const shift = { userId: user.id, date, startTime, endTime, area, createdById: people['Hina Qureshi'].id };
       await Shift.create(shift);
@@ -66,7 +66,7 @@ async function demo() {
 
   const leave = (name, data) => Leave.create({ userId: people[name].id, ...data });
   await leave('Zara Khan', { type: 'annual', startDate: day, endDate: addDays(day, 2), days: 3, reason: 'Family wedding in Lahore', status: 'approved', reviewedById: people['Hina Qureshi'].id, reviewedAt: now });
-  const usmanDay = addDays(day, weekday(addDays(day, 1)) === people['Usman Tariq'].weeklyOff ? 2 : 1);
+  const usmanDay = addDays(day, people['Usman Tariq'].weeklyOffs.includes(weekday(addDays(day, 1))) ? 2 : 1);
   await leave('Usman Tariq', { type: 'short', startDate: usmanDay, endDate: usmanDay, startTime: '17:00', endTime: '19:00', reason: 'Dentist appointment' });
   await leave('Omar Farooq', { type: 'casual', startDate: addDays(day, 3), endDate: addDays(day, 3), days: 1, reason: 'Moving house' });
 
