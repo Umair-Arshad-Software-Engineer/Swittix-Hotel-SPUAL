@@ -12,7 +12,11 @@
     "dev": "node --watch src/server.js",
     "db:setup": "node src/scripts/setup.js",
     "db:demo": "node src/scripts/demo.js",
-    "test": "node --test test/api.test.js"
+    "test": "node --test test/api.test.js",
+    "pm2:start": "pm2 start ecosystem.config.js",
+    "pm2:restart": "pm2 restart brigade-api --update-env",
+    "pm2:logs": "pm2 logs brigade-api",
+    "pm2:stop": "pm2 stop brigade-api"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
