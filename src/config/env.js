@@ -18,7 +18,6 @@ const env = {
     password: process.env.DB_PASSWORD || '',
   },
   jwtSecret: process.env.JWT_SECRET,
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   timezone: process.env.TIMEZONE || 'Asia/Karachi',
   lateGraceMinutes: Number(process.env.LATE_GRACE_MINUTES || 10),
   shortLeaveMaxMinutes: Number(process.env.SHORT_LEAVE_MAX_MINUTES || 180),

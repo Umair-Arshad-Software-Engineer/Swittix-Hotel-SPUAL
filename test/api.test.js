@@ -186,6 +186,49 @@ test('clocking in and out, late minutes, and a correction past midnight', async 
   assert.equal(row.workedMinutes, 960); assert.equal(row.plannedMinutes, 480); assert.equal(row.lateDays, 1);
 });
 
+test('asking to change a shift', async () => {
+  const mk = async (key, date) => (await Shift.create({ userId: ids[key], date, startTime: '09:00', endTime: '17:00' })).id;
+  const [a, b, c] = [await mk('w1', D('09-01')), await mk('w1', D('09-02')), await mk('w1', D('09-05'))];
+  const ask = (who, shiftId, date, startTime = '12:00', endTime = '20:00') => call('POST', '/shift-requests', tokens[who], { shiftId, date, startTime, endTime, reason: 'Exam in the morning' });
+  assert.equal((await ask('w2', a, D('09-01'))).status, 404, 'not your shift');
+  assert.equal((await ask('w1', a, D('09-01'), '09:00', '17:00')).status, 400, 'nothing changed');
+  assert.equal((await ask('w1', a, D('09-02'))).status, 409, 'another shift that day');
+  assert.equal((await ask('w1', a, addDays(today(), -1))).status, 400, 'in the past');
+  assert.equal((await ask('w1', a, D('09-01'), '20:00', '16:00')).status, 400, 'too long');
+  const both = await Promise.all([ask('w1', a, D('09-03')), ask('w1', a, D('09-03'))]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [201, 409], 'a double tap makes one request');
+  const id = both.find((r) => r.status === 201).request.id;
+  assert.equal((await call('GET', '/dashboard', tokens.sub)).team.pendingShiftRequests, 1);
+  assert.equal((await call('PATCH', `/shift-requests/${id}/review`, tokens.w1, { status: 'approved' })).status, 403);
+  assert.equal((await call('GET', '/shift-requests?scope=team', tokens.w2)).status, 403);
+  assert.equal((await call('PATCH', `/shift-requests/${id}/review`, tokens.sub, { status: 'approved' })).status, 200);
+  const moved = await Shift.findByPk(a);
+  assert.deepEqual([moved.date, moved.startTime, moved.endTime], [D('09-03'), '12:00', '20:00']);
+  assert.equal((await call('PATCH', `/shift-requests/${id}/review`, tokens.m1, { status: 'rejected' })).status, 409);
+
+  const no = await ask('w1', b, D('09-02'));
+  assert.equal((await call('PATCH', `/shift-requests/${no.request.id}/review`, tokens.m1, { status: 'rejected', note: 'Busy night' })).status, 200);
+  assert.equal((await Shift.findByPk(b)).startTime, '09:00', 'a rejected request changes nothing');
+
+  const third = await ask('w1', c, D('09-06'));
+  assert.equal((await call('PATCH', `/shift-requests/${third.request.id}/cancel`, tokens.w2)).status, 409);
+  assert.equal((await call('PATCH', `/shift-requests/${third.request.id}/cancel`, tokens.w1)).status, 200);
+  await ask('w1', c, D('09-06'));
+  assert.equal((await call('DELETE', `/shifts/${c}`, tokens.m1)).status, 200, 'removing the shift removes its request');
+  assert.equal((await call('GET', '/dashboard', tokens.sub)).team.pendingShiftRequests, 0);
+  const own = await Shift.create({ userId: ids.m1, date: D('09-01'), startTime: '09:00', endTime: '17:00' });
+  const mine = await ask('m1', own.id, D('09-01'));
+  assert.equal((await call('PATCH', `/shift-requests/${mine.request.id}/review`, tokens.m1, { status: 'approved' })).status, 403);
+  assert.equal((await call('PATCH', `/shift-requests/${mine.request.id}/review`, tokens.owner, { status: 'approved' })).status, 200);
+});
+
+test('signing in has no end date', async () => {
+  const me = await call('GET', '/auth/me', tokens.w2);
+  const payload = JSON.parse(Buffer.from(me.token.split('.')[1], 'base64url'));
+  assert.equal(payload.exp, undefined);
+  assert.equal((await call('GET', '/dashboard', me.token)).status, 200);
+});
+
 test('people only see other people’s records when they manage them', async () => {
   const range = `from=${addDays(today(), -5)}&to=${today()}`;
   assert.equal((await call('GET', `/attendance?${range}&userId=${ids.w2}`, tokens.w1)).status, 403);

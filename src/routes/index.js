@@ -10,6 +10,7 @@ router.get('/dashboard', require('../controllers/dashboardController').get);
 router.use('/users', require('./userRoutes'));
 router.use('/positions', require('./positionRoutes'));
 router.use('/shifts', require('./shiftRoutes'));
+router.use('/shift-requests', require('./shiftRequestRoutes'));
 router.use('/attendance', require('./attendanceRoutes'));
 router.use('/leaves', require('./leaveRoutes'));
 router.use('/tasks', require('./taskRoutes'));

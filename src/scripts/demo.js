@@ -3,7 +3,7 @@
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
 const setup = require('./setup');
-const { sequelize, User, Position, Shift, Attendance, Leave, Task, TaskAssignment } = require('../models');
+const { sequelize, User, Position, Shift, ShiftRequest, Attendance, Leave, Task, TaskAssignment } = require('../models');
 const { today, addDays, weekday, shiftWindow, minutesBetween } = require('../utils/time');
 
 const DEMO_PASSWORD = 'Demo12345';
@@ -69,6 +69,13 @@ async function demo() {
   const usmanDay = addDays(day, weekday(addDays(day, 1)) === people['Usman Tariq'].weeklyOff ? 2 : 1);
   await leave('Usman Tariq', { type: 'short', startDate: usmanDay, endDate: usmanDay, startTime: '17:00', endTime: '19:00', reason: 'Dentist appointment' });
   await leave('Omar Farooq', { type: 'casual', startDate: addDays(day, 3), endDate: addDays(day, 3), days: 1, reason: 'Moving house' });
+
+  const omarShift = await Shift.findOne({ where: { userId: people['Omar Farooq'].id, date: addDays(day, 1) } })
+    || await Shift.findOne({ where: { userId: people['Omar Farooq'].id, date: addDays(day, 2) } });
+  await ShiftRequest.create({
+    shiftId: omarShift.id, userId: omarShift.userId, oldDate: omarShift.date, oldStartTime: omarShift.startTime, oldEndTime: omarShift.endTime,
+    newDate: omarShift.date, newStartTime: '14:00', newEndTime: '22:00', reason: 'My son has a school event in the morning',
+  });
 
   const task = async (title, description, priority, hours, names, statuses) => {
     const t = await Task.create({ title, description, priority, dueAt: new Date(Math.ceil((now.getTime() + hours * 36e5) / 18e5) * 18e5), createdById: people['Hina Qureshi'].id });

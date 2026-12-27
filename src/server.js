@@ -1,11 +1,12 @@
 const env = require('./config/env');
 const app = require('./app');
-const { sequelize } = require('./models');
+const setup = require('./scripts/setup');
 
-sequelize.authenticate()
-  .then(() => app.listen(env.port, '0.0.0.0', () => console.log(`Brigade API running on http://localhost:${env.port}/api`)))
+// Setup runs on every start. It only adds what is missing, so new tables appear after an update.
+setup()
+  .then(() => app.listen(env.port, '0.0.0.0', () => console.log(`Brigade API running on port ${env.port}`)))
   .catch((err) => {
-    console.error(`Could not connect to MySQL at ${env.db.host}:${env.db.port}. ${err.message}`);
-    console.error('Is MySQL running, are the details in backend/.env right, and have you run "npm run db:setup"?');
+    console.error(`Could not start. MySQL at ${env.db.host}:${env.db.port}, database "${env.db.name}": ${err.message}`);
+    console.error('Check that MySQL is running and that the details in backend/.env are right.');
     process.exit(1);
   });

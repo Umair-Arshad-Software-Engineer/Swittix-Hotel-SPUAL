@@ -145,3 +145,30 @@ CREATE TABLE `notifications` (
   KEY `notifications_user_id_read_at` (`user_id`,`read_at`),
   CONSTRAINT `notifications_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `shift_requests` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `old_date` date NOT NULL,
+  `old_start_time` varchar(5) NOT NULL,
+  `old_end_time` varchar(5) NOT NULL,
+  `new_date` date NOT NULL,
+  `new_start_time` varchar(5) NOT NULL,
+  `new_end_time` varchar(5) NOT NULL,
+  `reason` varchar(500) NOT NULL,
+  `status` enum('pending','approved','rejected','cancelled') NOT NULL DEFAULT 'pending',
+  `review_note` varchar(255) DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `user_id` int NOT NULL,
+  `shift_id` int NOT NULL,
+  `reviewed_by_id` int DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`),
+  KEY `shift_id` (`shift_id`),
+  KEY `reviewed_by_id` (`reviewed_by_id`),
+  KEY `shift_requests_status` (`status`),
+  CONSTRAINT `shift_requests_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `shift_requests_ibfk_2` FOREIGN KEY (`shift_id`) REFERENCES `shifts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `shift_requests_ibfk_3` FOREIGN KEY (`reviewed_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

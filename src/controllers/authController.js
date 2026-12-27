@@ -1,10 +1,12 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User, Position } = require('../models');
-const { jwtSecret, jwtExpiresIn } = require('../config/env');
+const { jwtSecret } = require('../config/env');
 const HttpError = require('../utils/httpError');
 
-const makeToken = (user) => jwt.sign({ sub: String(user.id), v: user.tokenVersion }, jwtSecret, { expiresIn: jwtExpiresIn });
+// No end date: people stay signed in until they sign out. Changing or resetting the password,
+// or turning the account off, still ends every session at once (see middleware/auth.js).
+const makeToken = (user) => jwt.sign({ sub: String(user.id), v: user.tokenVersion }, jwtSecret);
 
 const publicUser = (user) => {
   const { passwordHash, tokenVersion, ...rest } = user.toJSON();
@@ -24,7 +26,8 @@ exports.login = async (req, res) => {
   res.json({ token: makeToken(user), user: publicUser(user) });
 };
 
-exports.me = (req, res) => res.json({ user: publicUser(req.user) });
+// Also gives a fresh token, so older ones that had an end date are replaced
+exports.me = (req, res) => res.json({ token: makeToken(req.user), user: publicUser(req.user) });
 
 exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.data;

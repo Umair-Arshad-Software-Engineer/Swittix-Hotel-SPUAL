@@ -12,6 +12,12 @@ const email = z.string().trim().toLowerCase().nullish().transform((v) => v || nu
 const password = z.string().min(8, 'use at least 8 characters').refine((v) => Buffer.byteLength(v) <= 72, 'use at most 72 characters');
 const days = z.coerce.number().int().min(0).max(365);
 
+// Longer than this is almost always a mix-up of AM and PM
+const MAX_SHIFT_MINUTES = 16 * 60;
+const minutesOf = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+const sensibleLength = (v) => (minutesOf(v.endTime) - minutesOf(v.startTime) + 1440) % 1440 <= MAX_SHIFT_MINUTES;
+const TOO_LONG = 'A shift can be at most 16 hours. Check AM and PM.';
+
 const person = z.object({
   name: z.string().trim().min(2, 'enter the full name').max(100),
   phone,
@@ -50,8 +56,13 @@ module.exports = {
   createShifts: z.object({
     userIds: ids, dates: z.array(date).min(1, 'choose at least one date').max(62).transform((a) => [...new Set(a)]),
     startTime: time, endTime: time, area: optionalText(80), note: optionalText(255),
-  }).refine((v) => v.startTime !== v.endTime, 'The start and end times are the same.'),
+  }).refine((v) => v.startTime !== v.endTime, 'The start and end times are the same.').refine(sensibleLength, TOO_LONG),
   updateShift: z.object({ date: date.optional(), startTime: time.optional(), endTime: time.optional(), area: optionalText(80).optional(), note: optionalText(255).optional() }),
+  shiftRequestList: z.object({ scope: z.enum(['mine', 'team']).default('mine') }),
+  createShiftRequest: z.object({
+    shiftId: id, date, startTime: time, endTime: time, reason: z.string().trim().min(3, 'say why you need the change').max(500),
+  }).refine((v) => v.startTime !== v.endTime, 'The start and end times are the same.').refine(sensibleLength, TOO_LONG),
+  reviewShiftRequest: z.object({ status: z.enum(['approved', 'rejected']), note: optionalText(255) }),
   createAttendance: z.object({ userId: id, date, clockIn: time, clockOut: time, note: optionalText(255) }),
   updateAttendance: z.object({ clockIn: time, clockOut: time.nullish(), note: optionalText(255) }),
   createLeave: z.object({

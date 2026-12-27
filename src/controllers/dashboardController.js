@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Shift, Attendance, Leave, TaskAssignment, Notification, User } = require('../models');
+const { Shift, ShiftRequest, Attendance, Leave, TaskAssignment, Notification, User } = require('../models');
 const { rolesBelow } = require('../config/roles');
 const { brief } = require('../utils/people');
 const { today, addDays, shiftWindow } = require('../utils/time');
@@ -32,12 +32,13 @@ async function myDay(user) {
 async function teamDay(leader) {
   const day = today();
   const user = { ...brief('user', true), where: { role: rolesBelow(leader.role), isActive: true } };
-  const [people, shifts, entries, onLeave, pendingLeaves, openTasks] = await Promise.all([
+  const [people, shifts, entries, onLeave, pendingLeaves, pendingShiftRequests, openTasks] = await Promise.all([
     User.count({ where: { role: rolesBelow(leader.role), isActive: true } }),
     Shift.findAll({ where: { date: day }, include: [user], order: [['startTime', 'ASC']] }),
     Attendance.findAll({ where: { [Op.or]: [{ date: day }, { date: addDays(day, -1), clockOut: null }], needsReview: false }, include: [user] }),
     Leave.findAll({ where: { status: 'approved', startDate: { [Op.lte]: day }, endDate: { [Op.gte]: day } }, include: [user] }),
     Leave.count({ where: { status: 'pending' }, include: [user] }),
+    ShiftRequest.count({ where: { status: 'pending' }, include: [user] }),
     TaskAssignment.count({ where: { status: ['todo', 'in_progress'] }, include: [user] }),
   ]);
 
@@ -55,7 +56,7 @@ async function teamDay(leader) {
   for (const e of entries.filter((x) => !x.clockOut && !(x.date === day && shifts.some((s) => s.userId === x.userId)))) {
     roster.push({ shift: null, user: e.user, state: 'working', lateMinutes: e.lateMinutes, clockIn: e.clockIn });
   }
-  return { people, working: entries.filter((e) => !e.clockOut).length, roster, onLeave, pendingLeaves, openTasks };
+  return { people, working: entries.filter((e) => !e.clockOut).length, roster, onLeave, pendingLeaves, pendingShiftRequests, openTasks };
 }
 
 exports.get = async (req, res) => {
