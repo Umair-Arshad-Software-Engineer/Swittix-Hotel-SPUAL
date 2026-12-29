@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const { sequelize, Task, TaskAssignment, User } = require('../models');
 const { rolesBelow, outranks } = require('../config/roles');
 const { brief, findManagedMany } = require('../utils/people');
@@ -23,16 +24,29 @@ exports.list = async (req, res) => {
   res.json({ tasks });
 };
 
+/** The same task, made by the same person for the same people in the last minute: a repeated press, not a new task */
+async function findRepeat(makerId, { title, description, priority, dueAt }, userIds) {
+  const recent = await Task.findAll({
+    where: { createdById: makerId, title, priority, createdAt: { [Op.gte]: new Date(Date.now() - 60000) } }, include: details,
+  });
+  const people = (ids) => [...ids].sort((a, b) => a - b).join();
+  const time = (d) => (d ? new Date(d).getTime() : null);
+  return recent.find((t) => t.description === description && time(t.dueAt) === time(dueAt)
+    && people(t.assignments.map((a) => a.userId)) === people(userIds));
+}
+
 exports.create = async (req, res) => {
   const { userIds, ...data } = req.data;
   await findManagedMany(req.user, userIds);
+  const repeat = await findRepeat(req.user.id, data, userIds);
+  if (repeat) return res.json({ task: repeat });
   const id = await sequelize.transaction(async (transaction) => {
     const task = await Task.create({ ...data, createdById: req.user.id }, { transaction });
     await TaskAssignment.bulkCreate(userIds.map((userId) => ({ taskId: task.id, userId })), { transaction });
     await notify(userIds, { type: 'task', title: 'New task', body: task.title }, transaction);
     return task.id;
   });
-  res.status(201).json({ task: await Task.findByPk(id, { include: details }) });
+  return res.status(201).json({ task: await Task.findByPk(id, { include: details }) });
 };
 
 /** The person who made the task, or anyone above them, can change it */

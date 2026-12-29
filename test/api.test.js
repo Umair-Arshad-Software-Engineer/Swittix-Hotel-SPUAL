@@ -109,6 +109,14 @@ test('one task for several people, each with their own progress', async () => {
   assert.equal((await call('DELETE', `/tasks/${r.task.id}`, tokens.m1)).status, 200);
 });
 
+test('pressing twice makes one task', async () => {
+  const body = { title: 'Fold napkins', userIds: [ids.w1, ids.w2], dueAt: `${year}-01-05T10:00:00.000Z` };
+  const [a, b] = [await call('POST', '/tasks', tokens.m1, body), await call('POST', '/tasks', tokens.m1, { ...body, userIds: [ids.w2, ids.w1] })];
+  assert.equal(a.status, 201); assert.equal(b.task.id, a.task.id);
+  const other = await call('POST', '/tasks', tokens.m1, { ...body, userIds: [ids.w1] });
+  assert.notEqual(other.task.id, a.task.id, 'different people means a new task');
+});
+
 test('annual leave: weekly day off is free, balance holds, approval removes shifts', async () => {
   const start = D('03-01');
   await call('PATCH', `/users/${ids.w1}`, tokens.m1, { weeklyOffs: [weekday(start)], annualLeaveDays: 7 });
