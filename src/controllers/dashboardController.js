@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Shift, ShiftRequest, Attendance, Leave, TaskAssignment, Notification, User, CoverRequest, Announcement, AnnouncementRead } = require('../models');
+const { Shift, ShiftRequest, Attendance, Leave, TaskAssignment, Notification, User, CoverRequest, Announcement, AnnouncementRead, StockRequest } = require('../models');
 const { rolesBelow } = require('../config/roles');
 const { brief } = require('../utils/people');
 const { today, addDays, shiftWindow } = require('../utils/time');
@@ -73,12 +73,13 @@ async function latestNews(userId) {
 
 exports.get = async (req, res) => {
   const { role } = req.user;
-  const [me, team, unread, unreadMessages, news] = await Promise.all([
+  const [me, team, unread, unreadMessages, news, stockNeeded] = await Promise.all([
     role === 'super_admin' ? null : myDay(req.user),
     role === 'worker' ? null : teamDay(req.user),
     Notification.count({ where: { userId: req.user.id, readAt: null } }),
     countUnread(req.user.id),
     latestNews(req.user.id),
+    StockRequest.count({ where: { boughtAt: null } }),
   ]);
-  res.json({ today: today(), me, team, unread, unreadMessages, news });
+  res.json({ today: today(), me, team, unread, unreadMessages, news, stockNeeded });
 };

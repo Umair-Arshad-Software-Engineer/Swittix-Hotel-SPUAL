@@ -17,6 +17,8 @@ const KINDS = {
   time: TIME,
   shift: SHIFT,
   leave: `(?:Annual|Casual|Sick|Unpaid|Short) leave, (?:${SHIFT}|${DATE}(?: to ${DATE})?)`,
+  month: '[A-Z][a-z]{2} 20\\d{2}',
+  money: '€\\d+\\.\\d{2}',
   num: '\\d+(?:\\.\\d+)?',
   status: 'pending|approved|rejected|cancelled',
   text: '[\\s\\S]+?',
@@ -30,6 +32,8 @@ const time24 = (text) => {
 const localize = (text) => text
   .replace(/^(Annual|Casual|Sick|Unpaid|Short) leave/, (name) => LEAVES[name])
   .replace(new RegExp(DATE, 'g'), (d) => { const [day, n, month] = d.split(' '); return `${DAYS[day]} ${n} ${MONTHS[month.slice(0, 3)]}`; })
+  .replace(/^([A-Z][a-z]{2}) (20\d{2})$/, (_, month, year) => `${MONTHS[month]} ${year}`)
+  .replace(/^€(\d+)\.(\d{2})$/, '$1,$2 €')
   .replace(new RegExp(TIME, 'g'), time24)
   .replace(/ to /g, ' έως ');
 

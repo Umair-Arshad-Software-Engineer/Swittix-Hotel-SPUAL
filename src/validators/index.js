@@ -42,6 +42,9 @@ const range = (shape = {}) => z.object({ from: date, to: date, ...shape })
   .refine((v) => v.from <= v.to, 'The end date is before the start date.')
   .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 864e5 <= maxDays, 'Choose a range of one year or less.');
 
+const month = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'use YYYY-MM');
+const cents = z.number().int().min(1, 'enter an amount above zero').max(1e8, 'this amount is too high');
+
 const taskBody = z.object({
   title: z.string().trim().min(2, 'enter a title').max(150),
   description: optionalText(2000),
@@ -103,6 +106,14 @@ module.exports = {
   reviewLeave: z.object({ status: z.enum(['approved', 'rejected']), note: optionalText(255) }),
   leaveList: z.object({ scope: z.enum(['mine', 'team']).default('mine'), status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional(), userId: id.optional() }),
   leaveBalance: z.object({ userId: id.optional() }),
+  stockCategory: z.object({ name: z.string().trim().min(2, 'enter a name').max(60) }),
+  stockRequest: z.object({ categoryId: id, item: z.string().trim().min(2, 'enter the item').max(100), note: optionalText(255) }),
+  month: z.object({ month }),
+  payMonth: z.object({ month, total: z.number().int() }),
+  payRate: z.object({ type: z.enum(['monthly', 'contract', 'daily']), amount: cents, startsOn: date, endsOn: date.nullish() })
+    .refine((v) => v.type !== 'contract' || v.endsOn, 'Choose the last day of the contract.')
+    .refine((v) => v.type !== 'contract' || v.startsOn <= v.endsOn, 'The end date is before the start date.'),
+  payAdjustment: z.object({ userId: id, month, kind: z.enum(['bonus', 'fine']), amount: cents, reason: z.string().trim().min(2, 'say what it is for').max(200) }),
   task: taskBody,
   taskList: z.object({ scope: z.enum(['mine', 'team']).default('mine') }),
   taskStatus: z.object({ status: z.enum(['todo', 'in_progress', 'done']) }),

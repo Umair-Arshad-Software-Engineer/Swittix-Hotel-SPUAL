@@ -22,6 +22,8 @@ router.use('/tasks', require('./taskRoutes'));
 router.use('/routines', require('./routineRoutes'));
 router.use('/announcements', require('./announcementRoutes'));
 router.use('/chats', require('./chatRoutes'));
+router.use('/stock', require('./stockRoutes'));
+router.use('/pay', require('./payRoutes'));
 router.get('/devices/web-key', devices.webKey);
 router.post('/devices/web', validate({ body: v.webDevice }), devices.saveWeb);
 router.post('/devices/web/remove', validate({ body: v.webDeviceAddress }), devices.removeWeb);

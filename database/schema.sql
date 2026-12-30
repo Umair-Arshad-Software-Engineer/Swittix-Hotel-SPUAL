@@ -155,6 +155,51 @@ CREATE TABLE `notifications` (
   KEY `notifications_user_id_read_at` (`user_id`,`read_at`),
   CONSTRAINT `notifications_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `pay_adjustments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `month` varchar(7) NOT NULL COMMENT 'YYYY-MM',
+  `kind` enum('bonus','fine') NOT NULL,
+  `amount` int NOT NULL COMMENT 'Cents, always above zero',
+  `reason` varchar(255) NOT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `user_id` int NOT NULL,
+  `created_by_id` int DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`),
+  KEY `created_by_id` (`created_by_id`),
+  KEY `pay_adjustments_month_user_id` (`month`,`user_id`),
+  CONSTRAINT `pay_adjustments_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `pay_adjustments_ibfk_2` FOREIGN KEY (`created_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `pay_payments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `month` varchar(7) NOT NULL COMMENT 'YYYY-MM',
+  `total` int NOT NULL,
+  `salary` text NOT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `user_id` int NOT NULL,
+  `paid_by_id` int DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pay_payment_user_month` (`user_id`,`month`),
+  KEY `paid_by_id` (`paid_by_id`),
+  CONSTRAINT `pay_payments_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `pay_payments_ibfk_2` FOREIGN KEY (`paid_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `pay_rates` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `type` enum('monthly','contract','daily') NOT NULL,
+  `amount` int NOT NULL COMMENT 'Cents: for a month, for the whole contract, or for an hour',
+  `starts_on` date NOT NULL,
+  `ends_on` date DEFAULT NULL COMMENT 'Last day of a contract',
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `user_id` int NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pay_rate_user_start` (`user_id`,`starts_on`),
+  CONSTRAINT `pay_rates_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE `positions` (
   `id` int NOT NULL AUTO_INCREMENT,
   `name` varchar(60) NOT NULL,
@@ -250,6 +295,35 @@ CREATE TABLE `staff_needs` (
   KEY `created_by_id` (`created_by_id`),
   CONSTRAINT `staff_needs_ibfk_1` FOREIGN KEY (`position_id`) REFERENCES `positions` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `staff_needs_ibfk_2` FOREIGN KEY (`created_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `stock_categories` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `name` varchar(60) NOT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `stock_category_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `stock_requests` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `item` varchar(100) NOT NULL,
+  `note` varchar(255) DEFAULT NULL,
+  `open_item` varchar(100) DEFAULT NULL,
+  `bought_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `category_id` int DEFAULT NULL,
+  `user_id` int DEFAULT NULL,
+  `bought_by_id` int DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `stock_open_item` (`open_item`),
+  KEY `category_id` (`category_id`),
+  KEY `user_id` (`user_id`),
+  KEY `bought_by_id` (`bought_by_id`),
+  KEY `stock_requests_bought_at` (`bought_at`),
+  CONSTRAINT `stock_requests_ibfk_1` FOREIGN KEY (`category_id`) REFERENCES `stock_categories` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `stock_requests_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `stock_requests_ibfk_3` FOREIGN KEY (`bought_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE `task_assignments` (
   `id` int NOT NULL AUTO_INCREMENT,

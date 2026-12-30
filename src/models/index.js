@@ -19,6 +19,8 @@ const Device = require('./device')(sequelize);
 const WebDevice = require('./webDevice')(sequelize);
 const Setting = require('./setting')(sequelize);
 const { Chat, ChatMember, Message } = require('./chat')(sequelize);
+const { StockCategory, StockRequest } = require('./stock')(sequelize);
+const { PayRate, PayAdjustment, PayPayment } = require('./pay')(sequelize);
 
 const required = { allowNull: false };
 
@@ -27,7 +29,8 @@ User.belongsTo(Position, { as: 'position', foreignKey: 'positionId', onDelete: '
 User.belongsTo(User, { as: 'addedBy', foreignKey: 'addedById', onDelete: 'SET NULL' });
 
 for (const [Model, name] of [[Shift, 'shifts'], [Attendance, 'attendance'], [Leave, 'leaves'], [ShiftRequest, 'shiftRequests'], [Notification, 'notifications'],
-  [CoverRequest, 'coverRequests'], [AnnouncementRead, 'announcementReads'], [ChatMember, 'chatMembers'], [Message, 'messages'], [Device, 'devices'], [WebDevice, 'webDevices']]) {
+  [CoverRequest, 'coverRequests'], [AnnouncementRead, 'announcementReads'], [ChatMember, 'chatMembers'], [Message, 'messages'], [Device, 'devices'], [WebDevice, 'webDevices'],
+  [PayRate, 'payRates'], [PayAdjustment, 'payAdjustments'], [PayPayment, 'payPayments']]) {
   User.hasMany(Model, { as: name, foreignKey: { name: 'userId', ...required }, onDelete: 'CASCADE' });
   Model.belongsTo(User, { as: 'user', foreignKey: { name: 'userId', ...required }, onDelete: 'CASCADE' });
 }
@@ -63,7 +66,14 @@ Chat.hasMany(ChatMember, { as: 'members', foreignKey: { name: 'chatId', ...requi
 ChatMember.belongsTo(Chat, { as: 'chat', foreignKey: { name: 'chatId', ...required }, onDelete: 'CASCADE' });
 Chat.hasMany(Message, { as: 'messages', foreignKey: { name: 'chatId', ...required }, onDelete: 'CASCADE' });
 
+StockRequest.belongsTo(StockCategory, { as: 'category', foreignKey: 'categoryId', onDelete: 'SET NULL' });
+StockRequest.belongsTo(User, { as: 'user', foreignKey: 'userId', onDelete: 'SET NULL' });
+StockRequest.belongsTo(User, { as: 'boughtBy', foreignKey: 'boughtById', onDelete: 'SET NULL' });
+PayAdjustment.belongsTo(User, { as: 'createdBy', foreignKey: 'createdById', onDelete: 'SET NULL' });
+PayPayment.belongsTo(User, { as: 'paidBy', foreignKey: 'paidById', onDelete: 'SET NULL' });
+
 module.exports = {
   sequelize, Position, User, Shift, ShiftRequest, Attendance, Leave, Task, TaskAssignment, TaskItem, Notification,
   Routine, StaffNeed, CoverRequest, Announcement, AnnouncementRead, Chat, ChatMember, Message, Device, WebDevice, Setting,
+  StockCategory, StockRequest, PayRate, PayAdjustment, PayPayment,
 };

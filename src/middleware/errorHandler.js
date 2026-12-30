@@ -3,6 +3,7 @@ const HttpError = require('../utils/httpError');
 const DUPLICATES = {
   user_phone: 'Someone already uses this phone number.',
   user_email: 'Someone already uses this email.',
+  stock_category_name: 'That category already exists.',
   position_name: 'That job role already exists.',
   shift_user_date: 'This person already has a shift on that date.',
   attendance_user_date: 'There is already a time entry for that date.',

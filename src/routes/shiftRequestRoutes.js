@@ -10,4 +10,3 @@ router.patch('/:id/review', leadersOnly, validate({ body: v.reviewShiftRequest }
 router.patch('/:id/cancel', validate(), c.cancel);
 
 module.exports = router;
-// /sdkajslkjdlaksd

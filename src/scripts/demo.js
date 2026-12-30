@@ -3,7 +3,7 @@
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
 const setup = require('./setup');
-const { sequelize, User, Position, Shift, ShiftRequest, Attendance, Leave, Task, TaskAssignment, TaskItem, StaffNeed, Routine, Announcement, AnnouncementRead, Chat, ChatMember, Message } = require('../models');
+const { sequelize, User, Position, Shift, ShiftRequest, Attendance, Leave, Task, TaskAssignment, TaskItem, StaffNeed, Routine, Announcement, AnnouncementRead, Chat, ChatMember, Message, StockCategory, StockRequest, PayRate, PayAdjustment } = require('../models');
 const { today, addDays, weekday, shiftWindow, minutesBetween } = require('../utils/time');
 
 const DEMO_PASSWORD = 'Demo12345';
@@ -111,6 +111,21 @@ async function demo() {
   };
   await chat('Bar and kitchen', ['Hina Qureshi', 'Usman Tariq', 'Omar Farooq'], [['Hina Qureshi', 'We have a table of 14 tonight at 8.'], ['Omar Farooq', 'Noted. I will prepare the starters early.'], ['Usman Tariq', 'Do they want the bar open late?']]);
   await chat(null, ['Hina Qureshi', 'Ayesha Noor'], [['Ayesha Noor', 'Can I start 30 minutes later tomorrow?'], ['Hina Qureshi', 'Yes, that is fine.']]);
+
+  const [bar, kitchen, cleaning] = await StockCategory.bulkCreate(['Bar', 'Kitchen', 'Cleaning'].map((name) => ({ name })));
+  const need = (category, item, note, name) => StockRequest.create({ item, note, openItem: item, categoryId: category.id, userId: people[name].id });
+  await need(bar, 'Tonic water', 'Two boxes', 'Usman Tariq');
+  await need(bar, 'Lemons', null, 'Zara Khan');
+  await need(kitchen, 'Olive oil', 'The 5 litre can', 'Omar Farooq');
+  await need(cleaning, 'Glass cleaner', null, 'Imran Shah');
+  const month = day.slice(0, 7);
+  const pay = (name, type, amount, endsOn) => PayRate.create({ userId: people[name].id, type, amount, startsOn: addDays(`${month}-01`, -31), endsOn });
+  await pay('Hina Qureshi', 'monthly', 160000);
+  await pay('Sana Malik', 'monthly', 120000);
+  await pay('Usman Tariq', 'daily', 650);
+  await pay('Imran Shah', 'daily', 550);
+  await pay('Omar Farooq', 'contract', 540000, addDays(`${month}-01`, 90));
+  await PayAdjustment.create({ userId: people['Sana Malik'].id, month, kind: 'bonus', amount: 10000, reason: 'Great work at the wedding', ...by });
 
   console.log(`Demo data added. Password for every demo account: ${DEMO_PASSWORD}`);
   for (const [name, phone, role, job] of PEOPLE) console.log(`  ${phone}  ${name} (${job || role})`);
