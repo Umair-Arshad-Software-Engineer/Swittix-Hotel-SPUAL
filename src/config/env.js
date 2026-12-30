@@ -18,6 +18,8 @@ const env = {
     password: process.env.DB_PASSWORD || '',
   },
   jwtSecret: process.env.JWT_SECRET,
+  // The service account key from Firebase. Without it the app works, but phones get no alerts.
+  firebaseKeyFile: process.env.FIREBASE_KEY_FILE || '',
   timezone: process.env.TIMEZONE || 'Asia/Karachi',
   lateGraceMinutes: Number(process.env.LATE_GRACE_MINUTES || 10),
   // A shift clocked in and out within this many minutes of the plan is approved by itself

@@ -2,6 +2,7 @@ const { Op, QueryTypes } = require('sequelize');
 const { sequelize, Chat, ChatMember, Message, User } = require('../models');
 const { brief } = require('../utils/people');
 const HttpError = require('../utils/httpError');
+const { push } = require('../utils/push');
 
 const PAGE = 50;
 const withMembers = { include: [{ model: ChatMember, as: 'members', include: [brief('user')] }] };
@@ -94,6 +95,11 @@ exports.send = async (req, res) => {
   }
   const message = await Message.create({ chatId: member.chatId, userId: req.user.id, body: req.data.body });
   await Promise.all([member.update({ lastReadId: message.id }), member.chat.update({ lastMessageAt: message.createdAt })]);
+  const others = await ChatMember.findAll({ where: { chatId: member.chatId, userId: { [Op.ne]: req.user.id } }, attributes: ['userId'] });
+  const text = req.data.body.length > 180 ? `${req.data.body.slice(0, 180)}…` : req.data.body;
+  push(others.map((o) => o.userId), member.chat.name
+    ? { type: 'chat', title: member.chat.name, body: `${req.user.name}: ${text}` }
+    : { type: 'chat', title: req.user.name, body: text });
   res.status(201).json({ message: await Message.findByPk(message.id, { include: [brief('user')] }) });
 };
 

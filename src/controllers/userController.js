@@ -1,5 +1,5 @@
 const bcrypt = require('bcryptjs');
-const { User, Position } = require('../models');
+const { User, Position, Device } = require('../models');
 const { CAN_ADD, rolesBelow } = require('../config/roles');
 const { findManaged } = require('../utils/people');
 const HttpError = require('../utils/httpError');
@@ -59,5 +59,6 @@ exports.resetPassword = async (req, res) => {
     { where: { id: user.id } },
   );
   await User.increment('tokenVersion', { where: { id: user.id } });
+  await Device.destroy({ where: { userId: user.id } });
   res.json({ message: 'Password reset.' });
 };

@@ -1,7 +1,12 @@
 const router = require('express').Router();
+const v = require('../validators');
+const validate = require('../middleware/validate');
+const devices = require('../controllers/deviceController');
+const { answerInLanguage } = require('../i18n');
 const { requireLogin, requireOwnPassword } = require('../middleware/auth');
 
 router.get('/health', (req, res) => res.json({ ok: true }));
+router.use(answerInLanguage);
 router.use('/auth', require('./authRoutes'));
 
 // Everything below needs a signed-in person who has set their own password
@@ -17,6 +22,8 @@ router.use('/tasks', require('./taskRoutes'));
 router.use('/routines', require('./routineRoutes'));
 router.use('/announcements', require('./announcementRoutes'));
 router.use('/chats', require('./chatRoutes'));
+router.post('/devices', validate({ body: v.device }), devices.save);
+router.post('/devices/remove', validate({ body: v.device }), devices.remove);
 router.use('/notifications', require('./notificationRoutes'));
 
 module.exports = router;

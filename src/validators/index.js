@@ -53,6 +53,8 @@ const taskBody = z.object({
 
 module.exports = {
   login: z.object({ login: z.string().trim().min(1, 'enter your phone or email'), password: z.string().min(1, 'enter your password').max(200) }),
+  language: z.object({ language: z.enum(['en', 'el']) }),
+  device: z.object({ token: z.string().trim().min(20).max(500) }),
   changePassword: z.object({ currentPassword: z.string().min(1).max(200), newPassword: password }),
   createUser: person.extend({ password }),
   updateUser: person.partial().extend({ isActive: z.boolean().optional() }),

@@ -95,6 +95,17 @@ CREATE TABLE `cover_requests` (
   CONSTRAINT `cover_requests_ibfk_2` FOREIGN KEY (`shift_id`) REFERENCES `shifts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `cover_requests_ibfk_3` FOREIGN KEY (`covered_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `devices` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `token` varchar(500) NOT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `user_id` int NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `device_token` (`token`),
+  KEY `user_id` (`user_id`),
+  CONSTRAINT `devices_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE `leaves` (
   `id` int NOT NULL AUTO_INCREMENT,
   `type` enum('annual','casual','sick','unpaid','short') NOT NULL,
@@ -288,6 +299,7 @@ CREATE TABLE `users` (
   `token_version` int NOT NULL DEFAULT '0',
   `role` enum('super_admin','manager','sub_manager','worker') NOT NULL DEFAULT 'worker',
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `language` varchar(5) NOT NULL DEFAULT 'en' COMMENT 'For alerts: en or el',
   `join_date` date DEFAULT NULL,
   `weekly_offs` varchar(20) NOT NULL DEFAULT '' COMMENT 'Days off: 0 = Sunday ... 6 = Saturday',
   `clock_without_shift` tinyint(1) NOT NULL DEFAULT '1' COMMENT 'May clock in on a day with no planned shift',

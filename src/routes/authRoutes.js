@@ -15,6 +15,7 @@ const loginLimit = rateLimit({
 
 router.post('/login', validate({ body: v.login }), loginLimit, c.login);
 router.get('/me', requireLogin, c.me);
+router.patch('/me/language', requireLogin, validate({ body: v.language }), c.setLanguage);
 router.post('/change-password', requireLogin, validate({ body: v.changePassword }), c.changePassword);
 
 module.exports = router;

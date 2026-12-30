@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { User, Position } = require('../models');
+const { User, Position, Device } = require('../models');
 const { jwtSecret } = require('../config/env');
 const HttpError = require('../utils/httpError');
 
@@ -29,6 +29,12 @@ exports.login = async (req, res) => {
 // Also gives a fresh token, so older ones that had an end date are replaced
 exports.me = (req, res) => res.json({ token: makeToken(req.user), user: publicUser(req.user) });
 
+/** The language of this person's alerts */
+exports.setLanguage = async (req, res) => {
+  await User.update({ language: req.data.language }, { where: { id: req.user.id } });
+  res.json({ message: 'Saved.' });
+};
+
 exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.data;
   if (!(await bcrypt.compare(currentPassword, req.user.passwordHash))) throw new HttpError(400, 'Your current password is wrong.');
@@ -38,5 +44,7 @@ exports.changePassword = async (req, res) => {
     mustChangePassword: false,
     tokenVersion: req.user.tokenVersion + 1,
   });
+  // Other phones are signed out now, so they get no more alerts. This one registers again.
+  await Device.destroy({ where: { userId: req.user.id } });
   res.json({ token: makeToken(req.user), user: publicUser(req.user) });
 };

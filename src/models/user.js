@@ -11,6 +11,7 @@ module.exports = (sequelize) => sequelize.define('User', {
   tokenVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   role: { type: DataTypes.ENUM(...ROLES), allowNull: false, defaultValue: 'worker' },
   isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  language: { type: DataTypes.STRING(5), allowNull: false, defaultValue: 'en', comment: 'For alerts: en or el' },
   joinDate: { type: DataTypes.DATEONLY },
   // Saved as text such as "5,6" and used as a list such as [5, 6]
   weeklyOffs: {
