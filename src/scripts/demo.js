@@ -3,7 +3,7 @@
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
 const setup = require('./setup');
-const { sequelize, User, Position, Shift, ShiftRequest, Attendance, Leave, Task, TaskAssignment } = require('../models');
+const { sequelize, User, Position, Shift, ShiftRequest, Attendance, Leave, Task, TaskAssignment, TaskItem, StaffNeed, Routine, Announcement, AnnouncementRead, Chat, ChatMember, Message } = require('../models');
 const { today, addDays, weekday, shiftWindow, minutesBetween } = require('../utils/time');
 
 const DEMO_PASSWORD = 'Demo12345';
@@ -85,6 +85,32 @@ async function demo() {
   await task('Count the bar stock', 'Write the numbers in the stock book. Flag anything below two bottles.', 'high', 3, ['Usman Tariq'], ['todo']);
   await task('Confirm tonight’s bookings', 'Call every table of six or more.', 'high', 2, ['Ayesha Noor', 'Sana Malik'], ['done', 'in_progress']);
   await task('Label the cold store', 'Date labels on every container.', 'low', 26, ['Omar Farooq'], ['done']);
+
+  const count = await Task.findOne({ where: { title: 'Count the bar stock' } });
+  await TaskItem.bulkCreate(['Spirits', 'Soft drinks', 'Glasses', 'Napkins'].map((title, sortOrder) => ({
+    taskId: count.id, title, sortOrder, doneAt: sortOrder < 1 ? now : null, doneById: sortOrder < 1 ? people['Usman Tariq'].id : null,
+  })));
+
+  const by = { createdById: people['Hina Qureshi'].id };
+  const everyDay = [0, 1, 2, 3, 4, 5, 6];
+  for (const [job, [startTime, endTime, area]] of Object.entries(TIMES).filter(([key]) => key !== 'default')) {
+    await StaffNeed.create({ positionId: positions[job], weekdays: everyDay, startTime, endTime, area, count: 1, ...by });
+  }
+  await Routine.create({ title: 'Open the kitchen', positionId: positions.Chef, weekdays: everyDay, items: ['Check the fridge temperature', 'Turn on the ovens', 'Check today’s deliveries'], ...by });
+  await Routine.create({ title: 'Clean the dining hall', positionId: positions.Cleaner, weekdays: [1, 3, 5], items: ['Sweep', 'Mop', 'Wipe the tables'], ...by });
+
+  const news = await Announcement.create({ title: 'New winter menu from Friday', body: 'Please come to the tasting on Thursday at 4 PM in the main kitchen. The new menu cards are at the front desk.', ...by });
+  for (const name of ['Sana Malik', 'Omar Farooq', 'Zara Khan']) await AnnouncementRead.create({ announcementId: news.id, userId: people[name].id });
+
+  const chat = async (name, names, lines) => {
+    const ids = names.map((n) => people[n].id);
+    const c = await Chat.create({ name, pairKey: name ? null : [...ids].sort((a, b) => a - b).join('-'), lastMessageAt: now, ...by });
+    let last;
+    for (const [who, body] of lines) last = await Message.create({ chatId: c.id, userId: people[who].id, body });
+    for (const userId of ids) await ChatMember.create({ chatId: c.id, userId, lastReadId: userId === last.userId ? last.id : 0 });
+  };
+  await chat('Bar and kitchen', ['Hina Qureshi', 'Usman Tariq', 'Omar Farooq'], [['Hina Qureshi', 'We have a table of 14 tonight at 8.'], ['Omar Farooq', 'Noted. I will prepare the starters early.'], ['Usman Tariq', 'Do they want the bar open late?']]);
+  await chat(null, ['Hina Qureshi', 'Ayesha Noor'], [['Ayesha Noor', 'Can I start 30 minutes later tomorrow?'], ['Hina Qureshi', 'Yes, that is fine.']]);
 
   console.log(`Demo data added. Password for every demo account: ${DEMO_PASSWORD}`);
   for (const [name, phone, role, job] of PEOPLE) console.log(`  ${phone}  ${name} (${job || role})`);

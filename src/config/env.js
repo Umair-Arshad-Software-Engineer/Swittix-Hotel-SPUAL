@@ -20,6 +20,13 @@ const env = {
   jwtSecret: process.env.JWT_SECRET,
   timezone: process.env.TIMEZONE || 'Asia/Karachi',
   lateGraceMinutes: Number(process.env.LATE_GRACE_MINUTES || 10),
+  // A shift clocked in and out within this many minutes of the plan is approved by itself
+  autoApproveMinutes: Number(process.env.AUTO_APPROVE_MINUTES || 5),
+  // How long before a shift its reminder is sent
+  reminderMinutes: Number(process.env.REMINDER_MINUTES || 60),
+  // Limits that autofill keeps to
+  maxWeekHours: Number(process.env.MAX_WEEK_HOURS || 48),
+  minRestHours: Number(process.env.MIN_REST_HOURS || 8),
   shortLeaveMaxMinutes: Number(process.env.SHORT_LEAVE_MAX_MINUTES || 180),
 };
 

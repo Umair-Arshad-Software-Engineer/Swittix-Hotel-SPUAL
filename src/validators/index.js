@@ -26,11 +26,16 @@ const person = z.object({
   positionId: id.nullish(),
   joinDate: date.nullish(),
   weeklyOffs: z.array(z.number().int().min(0).max(6)).transform((d) => [...new Set(d)]).refine((d) => d.length < 7, 'leave at least one working day').optional(),
+  clockWithoutShift: z.boolean().optional(),
   annualLeaveDays: days.optional(),
   casualLeaveDays: days.optional(),
   sickLeaveDays: days.optional(),
   shortLeavesPerMonth: z.coerce.number().int().min(0).max(31).optional(),
 });
+
+const weekdays = z.array(z.number().int().min(0).max(6)).min(1, 'choose at least one weekday').transform((d) => [...new Set(d)]);
+const checklist = z.array(z.string().trim().min(1, 'a checklist line is empty').max(150)).max(50);
+const sameTime = (v) => v.startTime !== v.endTime;
 
 const maxDays = 366;
 const range = (shape = {}) => z.object({ from: date, to: date, ...shape })
@@ -43,6 +48,7 @@ const taskBody = z.object({
   priority: z.enum(['low', 'normal', 'high']).default('normal'),
   dueAt: z.iso.datetime({ offset: true }).nullish(),
   userIds: ids,
+  items: checklist.optional(),
 });
 
 module.exports = {
@@ -55,16 +61,33 @@ module.exports = {
   range: range({ userId: id.optional() }),
   createShifts: z.object({
     userIds: ids, dates: z.array(date).min(1, 'choose at least one date').max(62).transform((a) => [...new Set(a)]),
-    startTime: time, endTime: time, area: optionalText(80), note: optionalText(255),
+    startTime: time, endTime: time, area: optionalText(80), note: optionalText(255), draft: z.boolean().default(false),
   }).refine((v) => v.startTime !== v.endTime, 'The start and end times are the same.').refine(sensibleLength, TOO_LONG),
   updateShift: z.object({ date: date.optional(), startTime: time.optional(), endTime: time.optional(), area: optionalText(80).optional(), note: optionalText(255).optional() }),
+  week: z.object({ from: date, to: date }).refine((v) => v.from <= v.to && (Date.parse(v.to) - Date.parse(v.from)) / 864e5 <= 13, 'Choose two weeks or less.'),
+  copyWeek: z.object({ from: date, to: date }).refine((v) => v.from !== v.to, 'Choose a different week.'),
+  assignShift: z.object({ userId: id }),
+  cover: z.object({ reason: z.string().trim().min(3, 'say why you cannot work this shift').max(500) }),
+  staffNeed: z.object({ positionId: id, weekdays, startTime: time, endTime: time, area: optionalText(80), count: z.coerce.number().int().min(1).max(50).default(1) })
+    .refine(sameTime, 'The start and end times are the same.').refine(sensibleLength, TOO_LONG),
+  routine: z.object({
+    title: z.string().trim().min(2, 'enter a title').max(150), description: optionalText(2000),
+    priority: z.enum(['low', 'normal', 'high']).default('normal'), positionId: id.nullish().transform((v) => v ?? null),
+    weekdays, items: checklist.default([]), isPaused: z.boolean().default(false),
+  }),
+  taskItem: z.object({ done: z.boolean() }),
+  approveAttendance: z.object({ ids: z.array(id).min(1, 'choose at least one entry').max(1000) }),
+  announcement: z.object({ title: z.string().trim().min(2, 'enter a title').max(150), body: z.string().trim().min(1, 'write the message').max(5000) }),
+  chat: z.object({ userIds: ids, name: optionalText(80) }),
+  message: z.object({ body: z.string().trim().min(1, 'write a message').max(2000) }),
+  messageList: z.object({ after: z.coerce.number().int().min(0).optional(), before: id.optional() }),
   shiftRequestList: z.object({ scope: z.enum(['mine', 'team']).default('mine') }),
   createShiftRequest: z.object({
     shiftId: id, date, startTime: time, endTime: time, reason: z.string().trim().min(3, 'say why you need the change').max(500),
   }).refine((v) => v.startTime !== v.endTime, 'The start and end times are the same.').refine(sensibleLength, TOO_LONG),
   reviewShiftRequest: z.object({ status: z.enum(['approved', 'rejected']), note: optionalText(255) }),
-  createAttendance: z.object({ userId: id, date, clockIn: time, clockOut: time, note: optionalText(255) }),
-  updateAttendance: z.object({ clockIn: time, clockOut: time.nullish(), note: optionalText(255) }),
+  createAttendance: z.object({ userId: id, date, clockIn: time, clockOut: time, breakMinutes: z.coerce.number().int().min(0).max(480).optional(), note: optionalText(255) }),
+  updateAttendance: z.object({ clockIn: time, clockOut: time.nullish(), breakMinutes: z.coerce.number().int().min(0).max(480).optional(), note: optionalText(255) }),
   createLeave: z.object({
     type: z.enum(['annual', 'casual', 'sick', 'unpaid', 'short']),
     startDate: date, endDate: date.optional(), startTime: time.optional(), endTime: time.optional(),

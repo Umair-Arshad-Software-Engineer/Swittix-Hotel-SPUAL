@@ -1,11 +1,12 @@
 const { Op } = require('sequelize');
-const { sequelize, Task, TaskAssignment, User } = require('../models');
+const { sequelize, Task, TaskAssignment, TaskItem, User } = require('../models');
 const { rolesBelow, outranks } = require('../config/roles');
 const { brief, findManagedMany } = require('../utils/people');
 const HttpError = require('../utils/httpError');
 const notify = require('../utils/notify');
 
-const details = [brief('createdBy'), { model: TaskAssignment, as: 'assignments', include: [brief('user')] }];
+const details = [brief('createdBy'), { model: TaskAssignment, as: 'assignments', include: [brief('user')] },
+  { model: TaskItem, as: 'items', separate: true, order: [['sortOrder', 'ASC'], ['id', 'ASC']], include: [{ model: User, as: 'doneBy', attributes: ['id', 'name'] }] }];
 
 exports.list = async (req, res) => {
   let where = {};
@@ -36,13 +37,14 @@ async function findRepeat(makerId, { title, description, priority, dueAt }, user
 }
 
 exports.create = async (req, res) => {
-  const { userIds, ...data } = req.data;
+  const { userIds, items = [], ...data } = req.data;
   await findManagedMany(req.user, userIds);
   const repeat = await findRepeat(req.user.id, data, userIds);
   if (repeat) return res.json({ task: repeat });
   const id = await sequelize.transaction(async (transaction) => {
     const task = await Task.create({ ...data, createdById: req.user.id }, { transaction });
     await TaskAssignment.bulkCreate(userIds.map((userId) => ({ taskId: task.id, userId })), { transaction });
+    await TaskItem.bulkCreate(items.map((title, sortOrder) => ({ taskId: task.id, title, sortOrder })), { transaction });
     await notify(userIds, { type: 'task', title: 'New task', body: task.title }, transaction);
     return task.id;
   });
@@ -60,11 +62,36 @@ async function findEditable(req) {
   return task;
 }
 
+/** Saves a changed checklist. Lines that stay keep their ticks. */
+async function replaceItems(task, titles, transaction) {
+  const old = [...task.items];
+  const next = titles.map((title, sortOrder) => {
+    const i = old.findIndex((x) => x.title === title);
+    const same = i < 0 ? null : old.splice(i, 1)[0];
+    return { taskId: task.id, title, sortOrder, doneAt: same?.doneAt || null, doneById: same?.doneById || null };
+  });
+  await TaskItem.destroy({ where: { taskId: task.id }, transaction });
+  await TaskItem.bulkCreate(next, { transaction });
+}
+
+/** Anyone on the task, or a leader who can change it, ticks a line of its checklist */
+exports.setItem = async (req, res) => {
+  const { done } = req.data;
+  const mine = await TaskAssignment.findOne({ where: { taskId: req.params.id, userId: req.user.id } });
+  if (!mine && req.user.role === 'worker') throw new HttpError(404, 'This task is not on your list.');
+  if (!mine) await findEditable(req);
+  const item = await TaskItem.findOne({ where: { id: Number(req.params.itemId) || 0, taskId: req.params.id } });
+  if (!item) throw new HttpError(404, 'This line was not found. The checklist may have changed.');
+  if (done !== Boolean(item.doneAt)) await item.update({ doneAt: done ? new Date() : null, doneById: done ? req.user.id : null });
+  res.json({ task: await Task.findByPk(req.params.id, { include: details }) });
+};
+
 exports.update = async (req, res) => {
   const task = await findEditable(req);
-  const { userIds, ...data } = req.data;
+  const { userIds, items, ...data } = req.data;
   await sequelize.transaction(async (transaction) => {
     await task.update(data, { transaction });
+    if (items) await replaceItems(task, items, transaction);
     if (!userIds) return;
     const current = task.assignments.map((a) => a.userId);
     const added = userIds.filter((id) => !current.includes(id));

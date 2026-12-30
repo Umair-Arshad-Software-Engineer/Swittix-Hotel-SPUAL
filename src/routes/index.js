@@ -14,6 +14,9 @@ router.use('/shift-requests', require('./shiftRequestRoutes'));
 router.use('/attendance', require('./attendanceRoutes'));
 router.use('/leaves', require('./leaveRoutes'));
 router.use('/tasks', require('./taskRoutes'));
+router.use('/routines', require('./routineRoutes'));
+router.use('/announcements', require('./announcementRoutes'));
+router.use('/chats', require('./chatRoutes'));
 router.use('/notifications', require('./notificationRoutes'));
 
 module.exports = router;

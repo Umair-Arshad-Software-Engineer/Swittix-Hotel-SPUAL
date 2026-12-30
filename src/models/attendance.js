@@ -9,6 +9,10 @@ module.exports = (sequelize) => sequelize.define('Attendance', {
   // True when someone forgot to clock out; a manager then enters the right time
   needsReview: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   note: { type: DataTypes.STRING(255) },
+  // Unpaid break time, already taken off workedMinutes
+  breakMinutes: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  breakStartedAt: { type: DataTypes.DATE },
+  approvedAt: { type: DataTypes.DATE },
 }, {
   tableName: 'attendance',
   indexes: [{ name: 'attendance_user_date', unique: true, fields: ['user_id', 'date'] }, { fields: ['date'] }],

@@ -45,7 +45,7 @@ exports.create = async (req, res) => {
   const request = await sequelize.transaction(async (transaction) => {
     // Lock the shift so a double tap cannot create two requests
     const shift = await Shift.findByPk(shiftId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!shift || shift.userId !== req.user.id) throw new HttpError(404, 'This shift was not found.');
+    if (!shift || shift.userId !== req.user.id || !shift.published) throw new HttpError(404, 'This shift was not found.');
     if (shiftWindow(shift).start <= new Date()) throw new HttpError(409, 'This shift has already started.');
     if (shift.date === date && shift.startTime === startTime && shift.endTime === endTime) {
       throw new HttpError(400, 'Choose a different day or time.');

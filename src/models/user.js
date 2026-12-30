@@ -21,6 +21,7 @@ module.exports = (sequelize) => sequelize.define('User', {
     get() { return (this.getDataValue('weeklyOffs') || '').split(',').filter(Boolean).map(Number); },
     set(days) { this.setDataValue('weeklyOffs', [...new Set(days || [])].sort().join(',')); },
   },
+  clockWithoutShift: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, comment: 'May clock in on a day with no planned shift' },
   annualLeaveDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 14 },
   casualLeaveDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 10 },
   sickLeaveDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 8 },

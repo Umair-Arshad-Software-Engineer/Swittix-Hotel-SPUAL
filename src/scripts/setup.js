@@ -1,12 +1,31 @@
 // Creates the database, the tables, the usual job roles and the one super admin.
 // Safe to run again: it never deletes or replaces anything.
 const mysql = require('mysql2/promise');
+const { DataTypes } = require('sequelize');
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
 const { sequelize, User, Position } = require('../models');
 const v = require('../validators');
 
 const POSITIONS = ['Receptionist', 'Bartender', 'Cleaner', 'Waiter', 'Chef', 'Kitchen helper', 'Cashier', 'Security guard'];
+
+/** Adds the columns that newer versions need to tables that already exist. Never removes or changes data. */
+async function addMissingColumns() {
+  const queries = sequelize.getQueryInterface();
+  const existing = (await queries.showAllTables()).map((t) => t.tableName || t);
+  for (const model of Object.values(sequelize.models)) {
+    if (!existing.includes(model.getTableName())) continue;
+    const columns = await queries.describeTable(model.getTableName());
+    for (const attribute of Object.values(model.getAttributes())) {
+      if (columns[attribute.field] || attribute.field === 'weekly_offs') continue;
+      await queries.addColumn(model.getTableName(), attribute.field, attribute);
+    }
+    // Kinds of notification used to be a fixed list
+    if (model.name === 'Notification' && columns.type.type.startsWith('ENUM')) {
+      await queries.changeColumn('notifications', 'type', { type: DataTypes.STRING(20), allowNull: false });
+    }
+  }
+}
 
 /** Databases made before people could have several days off have one weekly_off column. Copies it across once. */
 async function upgradeWeeklyOffs() {
@@ -21,6 +40,7 @@ async function setup() {
   const connection = await mysql.createConnection({ host: env.db.host, port: env.db.port, user: env.db.user, password: env.db.password, ...env.db.options });
   await connection.query(`CREATE DATABASE IF NOT EXISTS ${connection.escapeId(env.db.name)} CHARACTER SET utf8mb4`);
   await connection.end();
+  await addMissingColumns();
   await sequelize.sync();
   await upgradeWeeklyOffs();
 
