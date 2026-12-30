@@ -160,6 +160,7 @@ module.exports = {
   'This person is no longer on the team.': 'Αυτό το άτομο δεν ανήκει πλέον στην ομάδα.',
 
   // ---- Checks on what was typed
+  'This browser is not supported.': 'Αυτός ο περιηγητής δεν υποστηρίζεται.',
   'Not found.': 'Δεν βρέθηκε.',
   'This already exists.': 'Υπάρχει ήδη.',
   'Something went wrong on the server. Try again.': 'Κάτι πήγε στραβά στον διακομιστή. Δοκιμάστε ξανά.',

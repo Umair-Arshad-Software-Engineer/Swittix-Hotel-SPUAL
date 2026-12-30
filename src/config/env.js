@@ -19,6 +19,8 @@ const env = {
   },
   jwtSecret: process.env.JWT_SECRET,
   // The service account key from Firebase. Without it the app works, but phones get no alerts.
+  // Email address for the push services to write to. The super admin's email is used when this is empty.
+  webPushContact: process.env.WEB_PUSH_CONTACT || '',
   firebaseKeyFile: process.env.FIREBASE_KEY_FILE || '',
   timezone: process.env.TIMEZONE || 'Asia/Karachi',
   lateGraceMinutes: Number(process.env.LATE_GRACE_MINUTES || 10),

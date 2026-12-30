@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { User, Position, Device } = require('../models');
+const { User, Position, Device, WebDevice } = require('../models');
 const { jwtSecret } = require('../config/env');
 const HttpError = require('../utils/httpError');
 
@@ -46,5 +46,6 @@ exports.changePassword = async (req, res) => {
   });
   // Other phones are signed out now, so they get no more alerts. This one registers again.
   await Device.destroy({ where: { userId: req.user.id } });
+  await WebDevice.destroy({ where: { userId: req.user.id } });
   res.json({ token: makeToken(req.user), user: publicUser(req.user) });
 };

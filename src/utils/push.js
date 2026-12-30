@@ -1,11 +1,12 @@
-// Sends alerts to phones through Firebase Cloud Messaging, so they arrive even when the app is closed.
-// Off until FIREBASE_KEY_FILE in .env points to the service account key from the Firebase console.
+// Sends alerts that arrive even when the app is closed: to web browsers (see webPush.js), and to the
+// Android app through Firebase Cloud Messaging. The Android part is off until FIREBASE_KEY_FILE in .env points to the service account key from the Firebase console.
 const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
-const { Device, User } = require('../models');
+const { Device, WebDevice, User } = require('../models');
 const { firebaseKeyFile } = require('../config/env');
 const { translate } = require('../i18n');
+const { sendToBrowser } = require('./webPush');
 
 const key = readKey();
 // Only tests use a different address
@@ -63,22 +64,27 @@ async function sendOne(device, { type, title, body }) {
   else console.error(`Phone alert not sent: ${answer.status} ${error?.message || ''}`);
 }
 
-/** Alerts the phones of these people, each in their own language. Never fails the work that caused it. */
+/** Sends to many at once, but not to all of them in one go. One that fails does not stop the others. */
+async function sendAll(devices, send) {
+  for (let i = 0; i < devices.length; i += 20) {
+    await Promise.all(devices.slice(i, i + 20).map((d) => send(d).catch((err) => console.error(`Alert not sent: ${err.message}`))));
+  }
+}
+
+/** Alerts the phones and browsers of these people, each in their own language. Never fails the work that caused it. */
 async function push(userIds, { type, title, body }) {
-  if (!key || !userIds.length) return;
+  if (!userIds.length) return;
   try {
-    const devices = await Device.findAll({
-      where: { userId: userIds }, include: [{ model: User, as: 'user', required: true, where: { isActive: true }, attributes: ['id', 'language'] }],
-    });
-    if (!devices.length) return;
-    await accessToken(); // once, before sending side by side
-    for (let i = 0; i < devices.length; i += 20) {
-      await Promise.allSettled(devices.slice(i, i + 20).map((d) => sendOne(d, {
-        type, title: translate(title, d.user.language), body: translate(body, d.user.language),
-      }).catch((err) => console.error(`Phone alert not sent: ${err.message}`))));
-    }
+    const mine = { where: { userId: userIds }, include: [{ model: User, as: 'user', required: true, where: { isActive: true }, attributes: ['id', 'language'] }] };
+    const [phones, browsers] = await Promise.all([key ? Device.findAll(mine) : [], WebDevice.findAll(mine)]);
+    const inTheirLanguage = ({ user }) => ({ type, title: translate(title, user.language), body: translate(body, user.language) });
+    await Promise.all([
+      sendAll(browsers, (d) => sendToBrowser(d, inTheirLanguage(d))),
+      phones.length && accessToken() // once, before sending side by side
+        .then(() => sendAll(phones, (d) => sendOne(d, inTheirLanguage(d)))),
+    ]);
   } catch (err) {
-    console.error(`Phone alerts not sent: ${err.message}`);
+    console.error(`Alerts not sent: ${err.message}`);
   }
 }
 

@@ -181,6 +181,13 @@ CREATE TABLE `routines` (
   CONSTRAINT `routines_ibfk_1` FOREIGN KEY (`position_id`) REFERENCES `positions` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `routines_ibfk_2` FOREIGN KEY (`created_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `settings` (
+  `name` varchar(60) NOT NULL,
+  `value` text NOT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE `shift_requests` (
   `id` int NOT NULL AUTO_INCREMENT,
   `old_date` date NOT NULL,
@@ -318,5 +325,18 @@ CREATE TABLE `users` (
   KEY `added_by_id` (`added_by_id`),
   CONSTRAINT `users_ibfk_1` FOREIGN KEY (`position_id`) REFERENCES `positions` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `users_ibfk_2` FOREIGN KEY (`added_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `web_devices` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `endpoint` varchar(700) NOT NULL,
+  `p256dh` varchar(120) NOT NULL,
+  `auth` varchar(40) NOT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `user_id` int NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `web_device_endpoint` (`endpoint`),
+  KEY `user_id` (`user_id`),
+  CONSTRAINT `web_devices_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 SET FOREIGN_KEY_CHECKS = 1;

@@ -54,6 +54,11 @@ const taskBody = z.object({
 module.exports = {
   login: z.object({ login: z.string().trim().min(1, 'enter your phone or email'), password: z.string().min(1, 'enter your password').max(200) }),
   language: z.object({ language: z.enum(['en', 'el']) }),
+  webDevice: z.object({
+    endpoint: z.url({ protocol: /^https?$/ }).max(700),
+    keys: z.object({ p256dh: z.string().regex(/^[\w-]{80,100}={0,2}$/), auth: z.string().regex(/^[\w-]{20,30}={0,2}$/) }),
+  }),
+  webDeviceAddress: z.object({ endpoint: z.string().min(1).max(700) }),
   device: z.object({ token: z.string().trim().min(20).max(500) }),
   changePassword: z.object({ currentPassword: z.string().min(1).max(200), newPassword: password }),
   createUser: person.extend({ password }),

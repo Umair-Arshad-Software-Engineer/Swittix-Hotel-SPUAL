@@ -16,6 +16,8 @@ const CoverRequest = require('./coverRequest')(sequelize);
 const Announcement = require('./announcement')(sequelize);
 const AnnouncementRead = require('./announcementRead')(sequelize);
 const Device = require('./device')(sequelize);
+const WebDevice = require('./webDevice')(sequelize);
+const Setting = require('./setting')(sequelize);
 const { Chat, ChatMember, Message } = require('./chat')(sequelize);
 
 const required = { allowNull: false };
@@ -25,7 +27,7 @@ User.belongsTo(Position, { as: 'position', foreignKey: 'positionId', onDelete: '
 User.belongsTo(User, { as: 'addedBy', foreignKey: 'addedById', onDelete: 'SET NULL' });
 
 for (const [Model, name] of [[Shift, 'shifts'], [Attendance, 'attendance'], [Leave, 'leaves'], [ShiftRequest, 'shiftRequests'], [Notification, 'notifications'],
-  [CoverRequest, 'coverRequests'], [AnnouncementRead, 'announcementReads'], [ChatMember, 'chatMembers'], [Message, 'messages'], [Device, 'devices']]) {
+  [CoverRequest, 'coverRequests'], [AnnouncementRead, 'announcementReads'], [ChatMember, 'chatMembers'], [Message, 'messages'], [Device, 'devices'], [WebDevice, 'webDevices']]) {
   User.hasMany(Model, { as: name, foreignKey: { name: 'userId', ...required }, onDelete: 'CASCADE' });
   Model.belongsTo(User, { as: 'user', foreignKey: { name: 'userId', ...required }, onDelete: 'CASCADE' });
 }
@@ -63,5 +65,5 @@ Chat.hasMany(Message, { as: 'messages', foreignKey: { name: 'chatId', ...require
 
 module.exports = {
   sequelize, Position, User, Shift, ShiftRequest, Attendance, Leave, Task, TaskAssignment, TaskItem, Notification,
-  Routine, StaffNeed, CoverRequest, Announcement, AnnouncementRead, Chat, ChatMember, Message, Device,
+  Routine, StaffNeed, CoverRequest, Announcement, AnnouncementRead, Chat, ChatMember, Message, Device, WebDevice, Setting,
 };
